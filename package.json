@@ -1,0 +1,16 @@
+{
+  "name": "expim-analytics",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Прототип системы управленческой аналитики для товарного бизнеса (Ozon, Wildberries): FIFO-себестоимость, прибыль, маржинальность, остатки",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --no-warnings src/server.js",
+    "dev": "node --no-warnings --watch src/server.js",
+    "reset": "node --no-warnings src/seed.js",
+    "test": "node --no-warnings --test tests/*.test.js"
+  }
+}

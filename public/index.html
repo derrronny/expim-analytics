@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Управленческая аналитика · EXPIM</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 21V11h3v10H9zm5.5 0V8h3v13h-3zM20 21v-6h3v6h-3z' fill='white'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none">
+              <path d="M5 19V9M10 19V5M15 19v-7M20 19v-4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <h1>Управленческая аналитика</h1>
+            <p class="sub" id="dataSub">Товарный учёт и финансы · Ozon · Wildberries</p>
+          </div>
+        </div>
+
+        <div class="period">
+          <div class="chips" id="presetChips" role="group" aria-label="Быстрый выбор периода"></div>
+          <div class="dates">
+            <label>с <input type="date" id="dateFrom" aria-label="Дата начала периода" /></label>
+            <label>по <input type="date" id="dateTo" aria-label="Дата окончания периода" /></label>
+          </div>
+        </div>
+
+        <div class="actions">
+          <button class="btn ghost" id="btnPurchase" type="button">+ Поступление</button>
+          <button class="btn primary" id="btnSale" type="button">+ Продажа</button>
+        </div>
+      </header>
+
+      <section class="kpis" id="kpis" aria-label="Ключевые показатели"></section>
+
+      <section class="grid-main">
+        <div class="col-left">
+          <article class="card">
+            <div class="card-head">
+              <h2>Выручка и прибыль по дням</h2>
+              <div class="legend">
+                <span><i class="dot dot-rev"></i>Выручка</span>
+                <span><i class="dot dot-profit"></i>Прибыль</span>
+              </div>
+            </div>
+            <div id="chart" class="chart"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-head">
+              <h2>Операции</h2>
+              <div class="tabs" id="opsTabs" role="tablist">
+                <button class="tab active" data-tab="sales" role="tab" type="button">Продажи</button>
+                <button class="tab" data-tab="purchases" role="tab" type="button">Поступления</button>
+              </div>
+            </div>
+            <div id="opsTable"></div>
+          </article>
+        </div>
+
+        <aside class="col-right">
+          <article class="card">
+            <h2>Прибыль по товарам</h2>
+            <div id="byProduct"></div>
+          </article>
+
+          <article class="card">
+            <h2>Площадки</h2>
+            <div id="byMarketplace"></div>
+          </article>
+
+          <article class="card">
+            <h2>Структура расходов</h2>
+            <div id="expensesBreakdown"></div>
+          </article>
+
+          <article class="card">
+            <h2>Остатки на конец периода</h2>
+            <div id="stock"></div>
+          </article>
+        </aside>
+      </section>
+
+      <footer class="foot">
+        <span>Прототип · локальная SQLite · суммы в рублях</span>
+        <button class="link" id="btnReset" type="button">сбросить демо-данные</button>
+      </footer>
+    </div>
+
+    <div class="scrim" id="scrim" hidden></div>
+    <aside class="drawer" id="drawer" hidden aria-label="Детализация операции"></aside>
+
+    <div class="modal-backdrop" id="modalBackdrop" hidden>
+      <div class="modal" id="modal" role="dialog" aria-modal="true"></div>
+    </div>
+
+    <div class="toast" id="toast" hidden role="status" aria-live="polite"></div>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>
