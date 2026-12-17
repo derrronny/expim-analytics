@@ -88,10 +88,14 @@ WHERE f.sold_at BETWEEN :from AND :to
 ORDER BY f.sold_at DESC, f.sale_line_id DESC;
 
 -- name: purchases
+-- Остаток партии — на конец периода :to: списываем только продажи с sold_at <= :to.
 WITH alloc AS (
-  SELECT purchase_line_id, SUM(qty) AS allocated_qty
-  FROM fifo_allocations
-  GROUP BY purchase_line_id
+  SELECT a.purchase_line_id, SUM(a.qty) AS allocated_qty
+  FROM fifo_allocations a
+  JOIN sale_lines sl ON sl.id = a.sale_line_id
+  JOIN sales s       ON s.id = sl.sale_id
+  WHERE s.sold_at <= :to
+  GROUP BY a.purchase_line_id
 )
 SELECT
   pl.id                                               AS purchaseLineId,
@@ -185,7 +189,13 @@ SELECT
   pr.name                                             AS productName,
   pl.qty                                              AS qty,
   pl.unit_cost_kopecks                                AS unitCostKopecks,
-  COALESCE((SELECT SUM(qty) FROM fifo_allocations a WHERE a.purchase_line_id = pl.id), 0) AS allocatedQty
+  COALESCE((
+    SELECT SUM(a.qty)
+    FROM fifo_allocations a
+    JOIN sale_lines sl ON sl.id = a.sale_line_id
+    JOIN sales s       ON s.id = sl.sale_id
+    WHERE a.purchase_line_id = pl.id AND s.sold_at <= :to
+  ), 0) AS allocatedQty
 FROM purchase_lines pl
 JOIN purchases p ON p.id = pl.purchase_id
 JOIN products pr ON pr.id = pl.product_id
@@ -201,5 +211,5 @@ SELECT
 FROM fifo_allocations a
 JOIN sale_lines sl ON sl.id = a.sale_line_id
 JOIN sales s       ON s.id = sl.sale_id
-WHERE a.purchase_line_id = :purchaseLineId
+WHERE a.purchase_line_id = :purchaseLineId AND s.sold_at <= :to
 ORDER BY s.sold_at, a.sale_line_id;

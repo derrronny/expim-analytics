@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { openDb } from '../src/db.js';
 import { resetDatabase } from '../src/seed.js';
+import { DomainError } from '../src/domain/errors.js';
 import {
   buildReport,
   listPurchases,
@@ -122,4 +123,73 @@ test('Детализация: из каких партий сложилась с
   assert.equal(pDetail.purchase.allocatedQty, 1);
   assert.equal(pDetail.purchase.remainingQty, 0);
   assert.equal(pDetail.consumed.length, 1);
+});
+
+test('Отчёт: остаток партии в поступлениях считается на конец периода :to и сходится с KPI остатков', () => {
+  const db = seededDb();
+
+  // На 04.12 продаж Товара А ещё не было: партии 1 шт (П-001) и 3 шт (П-002) целы.
+  const aTo04 = listPurchases(db, { to: '2026-12-04' }).filter(
+    (p) => p.productName === 'Товар А',
+  );
+  assert.deepEqual(
+    aTo04.map((p) => [p.docNumber, p.remainingQty]),
+    [
+      ['П-002', 3],
+      ['П-001', 1],
+    ],
+  );
+  const sumTo04 = aTo04.reduce((sum, p) => sum + p.remainingQty, 0);
+  const stockA04 = buildReport(db, { to: '2026-12-04' }).stock.find(
+    (s) => s.productName === 'Товар А',
+  );
+  assert.equal(sumTo04, 4);
+  assert.equal(stockA04.qty, 4);
+
+  // На 07.12 продажи 05.12 и 06.12 списали 3 шт: осталась 1 шт из партии П-002.
+  const aTo07 = listPurchases(db, { to: '2026-12-07' }).filter(
+    (p) => p.productName === 'Товар А',
+  );
+  assert.deepEqual(
+    aTo07.map((p) => [p.docNumber, p.remainingQty]),
+    [
+      ['П-002', 1],
+      ['П-001', 0],
+    ],
+  );
+  const stockA07 = buildReport(db, { to: '2026-12-07' }).stock.find(
+    (s) => s.productName === 'Товар А',
+  );
+  assert.equal(stockA07.qty, 1);
+
+  // Детализация поступления тоже учитывает период: на 04.12 партия П-002 не расходовалась.
+  const p002 = listPurchases(db).find((p) => p.docNumber === 'П-002');
+  const detail04 = purchaseDetail(db, p002.purchaseLineId, { to: '2026-12-04' });
+  assert.equal(detail04.purchase.remainingQty, 3);
+  assert.equal(detail04.consumed.length, 0);
+
+  const detail07 = purchaseDetail(db, p002.purchaseLineId, { to: '2026-12-07' });
+  assert.equal(detail07.purchase.allocatedQty, 2);
+  assert.equal(detail07.purchase.remainingQty, 1);
+  assert.equal(
+    detail07.consumed.reduce((sum, c) => sum + c.qty, 0),
+    2,
+  );
+});
+
+test('Отчёт: несуществующие даты периода отклоняются с DomainError 400', () => {
+  const db = seededDb();
+  const isBadDate = (err) =>
+    err instanceof DomainError && err.status === 400 && /несуществующая дата/.test(err.message);
+
+  assert.throws(() => buildReport(db, { from: '2026-02-30' }), isBadDate);
+  assert.throws(() => buildReport(db, { from: '2026-13-99' }), isBadDate);
+  assert.throws(() => listPurchases(db, { to: '2026-02-30' }), isBadDate);
+  assert.throws(
+    () => buildReport(db, { from: '2026-12-07', to: '2026-12-01' }),
+    (err) =>
+      err instanceof DomainError &&
+      err.status === 400 &&
+      /позже даты окончания/.test(err.message),
+  );
 });

@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Прототип системы управленческой аналитики для товарного бизнеса (Ozon, Wildberries): FIFO-себестоимость, прибыль, маржинальность, остатки",
   "engines": {
-    "node": ">=22.5"
+    "node": ">=22.13"
   },
   "scripts": {
     "start": "node --no-warnings src/server.js",

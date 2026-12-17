@@ -4,7 +4,7 @@ import { openDb } from '../src/db.js';
 import { resetDatabase } from '../src/seed.js';
 import { addPurchase, addSale } from '../src/domain/operations.js';
 import { buildReport, listSales } from '../src/services/report.js';
-import { parseRubToKopecks } from '../src/domain/money.js';
+import { parseRubToKopecks, MAX_KOPECKS } from '../src/domain/money.js';
 
 function seededDb() {
   const db = openDb(':memory:');
@@ -94,4 +94,18 @@ test('Деньги: разбор рублей в копейки без float-о�
   assert.equal(parseRubToKopecks('1 234 567,89'), 123456789);
   assert.throws(() => parseRubToKopecks('12,345'), /некорректная сумма/);
   assert.throws(() => parseRubToKopecks('-5'), /некорректная сумма/);
+});
+
+test('Деньги: дробные копейки и огромные суммы отклоняются, точные числа принимаются', () => {
+  assert.equal(parseRubToKopecks(1500), 150000);
+  assert.equal(parseRubToKopecks(1500.5), 150050);
+  assert.equal(parseRubToKopecks(0.1), 10);
+  assert.equal(parseRubToKopecks('10000000000000'), MAX_KOPECKS);
+
+  assert.throws(() => parseRubToKopecks(1.005), /некорректная сумма/);
+  assert.throws(() => parseRubToKopecks(1500.999), /некорректная сумма/);
+  assert.throws(() => parseRubToKopecks('999999999999999999999'), /слишком большая сумма/);
+  assert.throws(() => parseRubToKopecks('10000000000000.01'), /слишком большая сумма/);
+  assert.throws(() => parseRubToKopecks(999999999999999999999), /некорректная сумма/);
+  assert.throws(() => parseRubToKopecks(Infinity), /некорректная сумма/);
 });

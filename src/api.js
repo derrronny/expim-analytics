@@ -105,7 +105,7 @@ async function handleApi(db, req, res, url) {
   }
   match = pathname.match(/^\/api\/purchases\/(\d+)\/detail$/);
   if (method === 'GET' && match) {
-    return sendJson(res, 200, purchaseDetail(db, match[1]));
+    return sendJson(res, 200, purchaseDetail(db, match[1], periodFromQuery(url)));
   }
 
   if (method === 'POST' && pathname === '/api/purchases') {

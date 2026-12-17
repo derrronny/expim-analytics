@@ -1,20 +1,15 @@
 import { DomainError } from '../domain/errors.js';
+import { assertDate } from '../domain/dates.js';
 import { loadQueries } from '../domain/queries.js';
 
 const MIN_DATE = '0000-01-01';
 const MAX_DATE = '9999-12-31';
 
-function normalizePeriod({ from, to } = {}) {
+export function normalizePeriod({ from, to } = {}) {
   const f = (from ?? '').trim();
   const t = (to ?? '').trim();
-  for (const [value, label] of [
-    [f, 'Дата начала'],
-    [t, 'Дата окончания'],
-  ]) {
-    if (value && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-      throw new DomainError(`Поле «${label}»: ожидается дата в формате ГГГГ-ММ-ДД`, 400);
-    }
-  }
+  if (f) assertDate(f, 'Дата начала');
+  if (t) assertDate(t, 'Дата окончания');
   if (f && t && f > t) {
     throw new DomainError('Дата начала периода позже даты окончания', 400);
   }
@@ -92,13 +87,16 @@ export function saleDetail(db, saleLineId) {
   return { sale: withMargin(sale), allocations, expenses };
 }
 
-export function purchaseDetail(db, purchaseLineId) {
+export function purchaseDetail(db, purchaseLineId, period = {}) {
   const id = Number(purchaseLineId);
   if (!Number.isInteger(id)) throw new DomainError('Некорректный идентификатор поступления', 400);
+  const p = normalizePeriod(period);
   const q = loadQueries();
-  const line = db.prepare(q.purchaseLine).get({ purchaseLineId: id });
+  const line = db.prepare(q.purchaseLine).get({ purchaseLineId: id, to: p.toSql });
   if (!line) throw new DomainError('Строка поступления не найдена', 404);
-  const consumed = db.prepare(q.purchaseConsumed).all({ purchaseLineId: id });
+  const consumed = db
+    .prepare(q.purchaseConsumed)
+    .all({ purchaseLineId: id, to: p.toSql });
   return {
     purchase: {
       ...line,

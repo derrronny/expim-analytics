@@ -5,6 +5,7 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const state = {
   meta: null,
   presets: [],
+  dataRangeKey: null,
   report: null,
   sales: [],
   purchases: [],
@@ -121,10 +122,7 @@ async function load() {
     state.report = report;
     state.sales = sales;
     state.purchases = purchases;
-    if (!state.presets.length) {
-      state.presets = buildPresets(meta);
-      renderChips();
-    }
+    syncPresets(meta);
     renderAll();
   } catch (error) {
     toast(error.message, 'error');
@@ -163,6 +161,22 @@ function buildPresets(meta) {
     });
   }
   return presets;
+}
+
+function syncPresets(meta) {
+  const range = meta?.dataRange;
+  const key = `${range?.minDate ?? ''}|${range?.maxDate ?? ''}`;
+  if (state.presets.length && state.dataRangeKey === key) return;
+  state.dataRangeKey = key;
+  state.presets = buildPresets(meta);
+  // Сохраняем выбранный пресет, только если он всё ещё описывает текущий период.
+  const selected = state.presets.find((p) => p.id === state.preset);
+  const stillActual =
+    selected && selected.from === state.period.from && selected.to === state.period.to;
+  if (!stillActual && state.preset !== 'custom') {
+    state.preset = state.period.from || state.period.to ? 'custom' : 'all';
+  }
+  renderChips();
 }
 
 function renderChips() {
@@ -206,6 +220,13 @@ function empty(message) {
   return `<div class="empty">${esc(message)}</div>`;
 }
 
+function periodLabel({ from, to }) {
+  if (from && to) return `${fmtDate(from)} — ${fmtDate(to)}`;
+  if (from) return `с ${fmtDate(from)}`;
+  if (to) return `по ${fmtDate(to)}`;
+  return 'за всё время';
+}
+
 function renderKpis() {
   const k = state.report.kpis;
   const profitClass = k.profitKopecks >= 0 ? 'pos' : 'neg';
@@ -214,7 +235,7 @@ function renderKpis() {
     <article class="kpi">
       <div class="kpi-label">Выручка</div>
       <div class="kpi-value">${fmtRub(k.revenueKopecks)}</div>
-      <div class="kpi-hint">${k.salesCount} ${salesWord} · ${fmtQty(k.qty)} · ${esc(state.period.from ? fmtDate(state.period.from) : 'за всё время')}${state.period.to ? ' — ' + fmtDate(state.period.to) : ''}</div>
+      <div class="kpi-hint">${k.salesCount} ${salesWord} · ${fmtQty(k.qty)} · ${esc(periodLabel(state.period))}</div>
     </article>
     <article class="kpi">
       <div class="kpi-label">Прибыль</div>
@@ -367,7 +388,7 @@ function renderOps() {
     el.innerHTML = `<div class="table-scroll"><table class="table">
       <thead><tr>
         <th>Дата</th><th>Товар</th><th class="num">Кол-во</th><th class="num">Цена закупки</th>
-        <th class="num">Сумма</th><th class="num">Остаток партии</th><th>Документ</th>
+        <th class="num">Сумма</th><th class="num">Остаток партии на конец периода</th><th>Документ</th>
       </tr></thead>
       <tbody>${rows}</tbody>
     </table></div>`;
@@ -557,7 +578,7 @@ async function openSaleDrawer(saleLineId) {
 
 async function openPurchaseDrawer(purchaseLineId) {
   try {
-    const detail = await api(`/api/purchases/${purchaseLineId}/detail`);
+    const detail = await api(`/api/purchases/${purchaseLineId}/detail${periodQuery()}`);
     const p = detail.purchase;
     const mpNames = Object.fromEntries((state.meta?.marketplaces ?? []).map((m) => [m.code, m.name]));
     const consumedHtml = detail.consumed.length
@@ -586,7 +607,7 @@ async function openPurchaseDrawer(purchaseLineId) {
           `<div class="kv"><span>${esc(p.productName)}</span><span class="num">${p.qty} шт × ${fmtRub(p.unitCostKopecks)} = <b>${fmtRub(p.totalKopecks)}</b></span></div>`,
         )}
         ${dSection(
-          'Остаток партии',
+          'Остаток партии на конец периода',
           `<div class="kv"><span>Не израсходовано</span><span class="num"><b>${fmtQty(p.remainingQty)}</b> из ${p.qty}</span></div>
            <div class="kv"><span>Стоимость остатка</span><span class="num">${fmtRub(p.remainingQty * p.unitCostKopecks)}</span></div>`,
         )}
@@ -805,6 +826,7 @@ function init() {
       state.preset = 'all';
       state.period = { from: '', to: '' };
       state.presets = [];
+      state.dataRangeKey = null;
       renderChips();
       syncDateInputs();
       await load();

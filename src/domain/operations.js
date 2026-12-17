@@ -1,4 +1,5 @@
 import { DomainError } from './errors.js';
+import { assertDate } from './dates.js';
 import { recalcAllocations } from './fifo.js';
 
 /** Выполняет fn в транзакции; при ошибке откатывает изменения. */
@@ -12,18 +13,6 @@ export function withTransaction(db, fn) {
     db.exec('ROLLBACK');
     throw error;
   }
-}
-
-function assertDate(value, field = 'Дата') {
-  const s = String(value ?? '').trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) {
-    throw new DomainError(`Поле «${field}»: ожидается дата в формате ГГГГ-ММ-ДД`);
-  }
-  const d = new Date(`${s}T00:00:00Z`);
-  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== s) {
-    throw new DomainError(`Поле «${field}»: несуществующая дата ${s}`);
-  }
-  return s;
 }
 
 function assertInt(value, field, { min = 0 } = {}) {
